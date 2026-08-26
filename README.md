@@ -1,263 +1,29 @@
-# 分诊助手
-
 <p align="center">
-  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 700 320" width="700" height="320">
-  <defs>
-    <!-- 主标题渐变：粉色 → 橙色 → 粉色 流动 -->
-    <linearGradient id="titleGrad" x1="0%" y1="0%" x2="100%" y2="0%">
-      <stop offset="0%" style="stop-color:#FF6B9D">
-        <animate attributeName="stop-color" values="#FF6B9D;#FF8A5C;#FFB347;#FF8A5C;#FF6B9D" dur="4s" repeatCount="indefinite"/>
-      </stop>
-      <stop offset="50%" style="stop-color:#FF8A5C">
-        <animate attributeName="stop-color" values="#FF8A5C;#FFB347;#FF6B9D;#FF8A5C" dur="4s" repeatCount="indefinite"/>
-      </stop>
-      <stop offset="100%" style="stop-color:#FFB347">
-        <animate attributeName="stop-color" values="#FFB347;#FF6B9D;#FF8A5C;#FFB347" dur="4s" repeatCount="indefinite"/>
-      </stop>
-    </linearGradient>
-
-    <!-- 副标题渐变 -->
-    <linearGradient id="subGrad" x1="0%" y1="0%" x2="100%" y2="0%">
-      <stop offset="0%" stop-color="#FF8A5C"/>
-      <stop offset="50%" stop-color="#FFB347"/>
-      <stop offset="100%" stop-color="#FF6B9D"/>
-    </linearGradient>
-
-    <!-- 飘带渐变 -->
-    <linearGradient id="ribbon1" x1="0%" y1="0%" x2="100%" y2="0%">
-      <stop offset="0%" stop-color="#FF6B9D" stop-opacity="0.35"/>
-      <stop offset="50%" stop-color="#FFB347" stop-opacity="0.5"/>
-      <stop offset="100%" stop-color="#FF6B9D" stop-opacity="0.35"/>
-    </linearGradient>
-
-    <linearGradient id="ribbon2" x1="0%" y1="0%" x2="100%" y2="0%">
-      <stop offset="0%" stop-color="#FF8A5C" stop-opacity="0.3"/>
-      <stop offset="50%" stop-color="#FF6B9D" stop-opacity="0.45"/>
-      <stop offset="100%" stop-color="#FF8A5C" stop-opacity="0.3"/>
-    </linearGradient>
-
-    <!-- ===== 荧光发光滤镜 ===== -->
-    <filter id="neonGlow">
-      <!-- 外层光晕（粉色） -->
-      <feGaussianBlur in="SourceGraphic" stdDeviation="8" result="glow1"/>
-      <feColorMatrix in="glow1" type="matrix" values="1 0 0 0 0
-                                                      0 0.3 0 0 0
-                                                      0 0.5 0 0 0
-                                                      0 0 0 0.8 0" result="pinkGlow"/>
-      <!-- 中层光晕（橙色） -->
-      <feGaussianBlur in="SourceGraphic" stdDeviation="4" result="glow2"/>
-      <feColorMatrix in="glow2" type="matrix" values="1 0 0 0 0
-                                                      0 0.5 0 0 0
-                                                      0 0.1 0 0 0
-                                                      0 0 0 0.6 0" result="orangeGlow"/>
-      <!-- 合并所有光晕 + 原始文字 -->
-      <feMerge>
-        <feMergeNode in="pinkGlow"/>
-        <feMergeNode in="orangeGlow"/>
-        <feMergeNode in="glow2"/>
-        <feMergeNode in="SourceGraphic"/>
-      </feMerge>
-    </filter>
-
-    <!-- 柔和发光（副标题用） -->
-    <filter id="softNeon">
-      <feGaussianBlur in="SourceGraphic" stdDeviation="3" result="blur"/>
-      <feColorMatrix in="blur" type="matrix" values="1 0 0 0 0
-                                                     0 0.3 0 0 0
-                                                     0 0.5 0 0 0
-                                                     0 0 0 0.5 0"/>
-      <feMerge>
-        <feMergeNode in="blur"/>
-        <feMergeNode in="SourceGraphic"/>
-      </feMerge>
-    </filter>
-
-    <!-- 樱花滤镜（边缘柔化） -->
-    <filter id="sakuraBlur">
-      <feGaussianBlur stdDeviation="0.5"/>
-    </filter>
-  </defs>
-
-  <!-- ==================== 樱花 ==================== -->
-
-  <!-- 樱花 1 号 -->
-  <g transform="translate(80, 40)">
-    <animateTransform attributeName="transform" type="translate" 
-      values="80,40; 70,80; 60,120; 50,160; 40,200" dur="8s" repeatCount="indefinite"/>
-    <g opacity="0.8">
-      <circle cx="0" cy="0" r="4" fill="#FFB7C5" filter="url(#sakuraBlur)">
-        <animate attributeName="opacity" values="0.8;0.4;0.8" dur="2s" repeatCount="indefinite"/>
-      </circle>
-      <circle cx="-3" cy="-2" r="3" fill="#FF9CB5" opacity="0.6"/>
-      <circle cx="3" cy="-2" r="3" fill="#FF9CB5" opacity="0.6"/>
-      <circle cx="0" cy="2" r="2.5" fill="#FFD1DC" opacity="0.5"/>
-    </g>
-  </g>
-
-  <!-- 樱花 2 号 -->
-  <g transform="translate(620, 20)">
-    <animateTransform attributeName="transform" type="translate" 
-      values="620,20; 630,70; 640,120; 650,170; 660,220" dur="10s" repeatCount="indefinite" begin="1s"/>
-    <g opacity="0.7">
-      <circle cx="0" cy="0" r="3.5" fill="#FFC8D6" filter="url(#sakuraBlur)">
-        <animate attributeName="opacity" values="0.7;0.3;0.7" dur="2.5s" repeatCount="indefinite" begin="0.5s"/>
-      </circle>
-      <circle cx="-2.5" cy="-1.5" r="2.5" fill="#FFAFC5" opacity="0.5"/>
-      <circle cx="2.5" cy="-1.5" r="2.5" fill="#FFAFC5" opacity="0.5"/>
-    </g>
-  </g>
-
-  <!-- 樱花 3 号 -->
-  <g transform="translate(150, 250)">
-    <animateTransform attributeName="transform" type="translate" 
-      values="150,250; 140,210; 130,170; 120,130; 110,90" dur="9s" repeatCount="indefinite" begin="0.5s"/>
-    <g opacity="0.6">
-      <circle cx="0" cy="0" r="3" fill="#FFB7C5" filter="url(#sakuraBlur)">
-        <animate attributeName="opacity" values="0.6;0.2;0.6" dur="3s" repeatCount="indefinite" begin="1s"/>
-      </circle>
-      <circle cx="-2" cy="-1.5" r="2" fill="#FF9CB5" opacity="0.4"/>
-      <circle cx="2" cy="-1.5" r="2" fill="#FF9CB5" opacity="0.4"/>
-    </g>
-  </g>
-
-  <!-- 樱花 4 号 -->
-  <g transform="translate(550, 230)">
-    <animateTransform attributeName="transform" type="translate" 
-      values="550,230; 560,190; 570,150; 580,110; 590,70" dur="11s" repeatCount="indefinite" begin="2s"/>
-    <g opacity="0.65">
-      <circle cx="0" cy="0" r="3.5" fill="#FFD1DC" filter="url(#sakuraBlur)">
-        <animate attributeName="opacity" values="0.65;0.25;0.65" dur="2.8s" repeatCount="indefinite" begin="0.3s"/>
-      </circle>
-      <circle cx="-3" cy="-1" r="2.5" fill="#FFB7C5" opacity="0.45"/>
-      <circle cx="3" cy="-1" r="2.5" fill="#FFB7C5" opacity="0.45"/>
-    </g>
-  </g>
-
-  <!-- 樱花 5 号 -->
-  <g transform="translate(350, -20)">
-    <animateTransform attributeName="transform" type="translate" 
-      values="350,-20; 345,40; 340,100; 335,160; 330,220" dur="12s" repeatCount="indefinite" begin="3s"/>
-    <g opacity="0.55">
-      <circle cx="0" cy="0" r="2.5" fill="#FFC8D6" filter="url(#sakuraBlur)">
-        <animate attributeName="opacity" values="0.55;0.15;0.55" dur="3.2s" repeatCount="indefinite" begin="0.8s"/>
-      </circle>
-      <circle cx="-2" cy="-1" r="1.8" fill="#FFAFC5" opacity="0.35"/>
-      <circle cx="2" cy="-1" r="1.8" fill="#FFAFC5" opacity="0.35"/>
-    </g>
-  </g>
-
-  <!-- 樱花 6 号（右侧飘落） -->
-  <g transform="translate(680, 60)">
-    <animateTransform attributeName="transform" type="translate" 
-      values="680,60; 670,110; 660,160; 650,210; 640,260" dur="7s" repeatCount="indefinite" begin="1.5s"/>
-    <g opacity="0.6">
-      <circle cx="0" cy="0" r="3" fill="#FFB7C5" filter="url(#sakuraBlur)">
-        <animate attributeName="opacity" values="0.6;0.2;0.6" dur="2.2s" repeatCount="indefinite" begin="0.6s"/>
-      </circle>
-      <circle cx="-2" cy="-1.5" r="2" fill="#FF9CB5" opacity="0.4"/>
-      <circle cx="2" cy="-1.5" r="2" fill="#FF9CB5" opacity="0.4"/>
-    </g>
-  </g>
-
-  <!-- ===== 飘带 1：上方弧形 ===== -->
-  <path d="M 60 100 Q 200 60 350 85 Q 500 110 640 100" stroke="url(#ribbon1)" stroke-width="3.5" fill="none" stroke-linecap="round">
-    <animate attributeName="d" 
-      values="M 60 100 Q 200 60 350 85 Q 500 110 640 100;
-              M 60 105 Q 200 65 350 90 Q 500 115 640 105;
-              M 60 100 Q 200 60 350 85 Q 500 110 640 100" 
-      dur="5s" repeatCount="indefinite"/>
-    <animate attributeName="opacity" values="0.5;0.25;0.5" dur="3s" repeatCount="indefinite"/>
-  </path>
-  <!-- 飘带 1 伴影 -->
-  <path d="M 60 100 Q 200 60 350 85 Q 500 110 640 100" stroke="url(#ribbon2)" stroke-width="7" fill="none" stroke-linecap="round" opacity="0.12">
-    <animate attributeName="d" 
-      values="M 60 100 Q 200 60 350 85 Q 500 110 640 100;
-              M 60 105 Q 200 65 350 90 Q 500 115 640 105;
-              M 60 100 Q 200 60 350 85 Q 500 110 640 100" 
-      dur="5s" repeatCount="indefinite"/>
-  </path>
-
-  <!-- ===== 飘带 2：下方弧形 ===== -->
-  <path d="M 80 210 Q 250 250 400 220 Q 550 190 620 210" stroke="url(#ribbon2)" stroke-width="3" fill="none" stroke-linecap="round">
-    <animate attributeName="d" 
-      values="M 80 210 Q 250 250 400 220 Q 550 190 620 210;
-              M 80 205 Q 250 245 400 215 Q 550 185 620 205;
-              M 80 210 Q 250 250 400 220 Q 550 190 620 210" 
-      dur="4.5s" repeatCount="indefinite"/>
-    <animate attributeName="opacity" values="0.4;0.2;0.4" dur="3.5s" repeatCount="indefinite"/>
-  </path>
-  <path d="M 80 210 Q 250 250 400 220 Q 550 190 620 210" stroke="url(#ribbon1)" stroke-width="6" fill="none" stroke-linecap="round" opacity="0.1">
-    <animate attributeName="d" 
-      values="M 80 210 Q 250 250 400 220 Q 550 190 620 210;
-              M 80 205 Q 250 245 400 215 Q 550 185 620 205;
-              M 80 210 Q 250 250 400 220 Q 550 190 620 210" 
-      dur="4.5s" repeatCount="indefinite"/>
-  </path>
-
-  <!-- ===== 左右装饰飘带 ===== -->
-  <path d="M 35 160 Q 20 170 30 210 Q 40 240 25 260" stroke="url(#ribbon1)" stroke-width="2.5" fill="none" stroke-linecap="round">
-    <animate attributeName="d" 
-      values="M 35 160 Q 20 170 30 210 Q 40 240 25 260;
-              M 35 155 Q 25 165 35 205 Q 45 235 30 255;
-              M 35 160 Q 20 170 30 210 Q 40 240 25 260" 
-      dur="6s" repeatCount="indefinite"/>
-    <animate attributeName="opacity" values="0.4;0.15;0.4" dur="4s" repeatCount="indefinite"/>
-  </path>
-
-  <path d="M 665 130 Q 680 140 670 180 Q 660 210 675 240" stroke="url(#ribbon2)" stroke-width="2.5" fill="none" stroke-linecap="round">
-    <animate attributeName="d" 
-      values="M 665 130 Q 680 140 670 180 Q 660 210 675 240;
-              M 665 135 Q 675 145 665 185 Q 655 215 670 245;
-              M 665 130 Q 680 140 670 180 Q 660 210 675 240" 
-      dur="5.5s" repeatCount="indefinite"/>
-    <animate attributeName="opacity" values="0.35;0.12;0.35" dur="3.8s" repeatCount="indefinite"/>
-  </path>
-
-  <!-- ===== 装饰光点 ===== -->
-  <circle cx="160" cy="72" r="2" fill="#FF6B9D" opacity="0.4">
-    <animate attributeName="opacity" values="0.4;0.05;0.4" dur="2.5s" repeatCount="indefinite"/>
-    <animate attributeName="cy" values="72;68;72" dur="3s" repeatCount="indefinite"/>
-  </circle>
-  <circle cx="540" cy="85" r="1.8" fill="#FFB347" opacity="0.35">
-    <animate attributeName="opacity" values="0.35;0.05;0.35" dur="2.8s" repeatCount="indefinite" begin="0.5s"/>
-    <animate attributeName="cy" values="85;81;85" dur="3.2s" repeatCount="indefinite"/>
-  </circle>
-  <circle cx="320" cy="240" r="2" fill="#FF8A5C" opacity="0.35">
-    <animate attributeName="opacity" values="0.35;0.05;0.35" dur="3s" repeatCount="indefinite" begin="1s"/>
-    <animate attributeName="cy" values="240;236;240" dur="3.5s" repeatCount="indefinite"/>
-  </circle>
-  <circle cx="480" cy="205" r="1.8" fill="#FF6B9D" opacity="0.3">
-    <animate attributeName="opacity" values="0.3;0.03;0.3" dur="2.2s" repeatCount="indefinite" begin="1.5s"/>
-    <animate attributeName="cy" values="205;201;205" dur="2.8s" repeatCount="indefinite"/>
-  </circle>
-  <circle cx="55" cy="195" r="1.5" fill="#FFB347" opacity="0.25">
-    <animate attributeName="opacity" values="0.25;0.03;0.25" dur="3.5s" repeatCount="indefinite" begin="0.8s"/>
-  </circle>
-  <circle cx="650" cy="160" r="1.5" fill="#FF8A5C" opacity="0.25">
-    <animate attributeName="opacity" values="0.25;0.03;0.25" dur="3s" repeatCount="indefinite" begin="1.2s"/>
-  </circle>
-
-  <!-- ===== 主标题：分诊助手（花体适度 + 荧光） ===== -->
-  <text x="350" y="140" text-anchor="middle" font-family="'华文楷体','KaiTi','华文行楷','Microsoft YaHei',cursive" font-size="78" font-weight="bold" fill="url(#titleGrad)" filter="url(#neonGlow)">
-    分诊助手
-    <animate attributeName="letter-spacing" values="4;10;4" dur="4s" repeatCount="indefinite"/>
-  </text>
-
-  <!-- ===== 副标题（荧光） ===== -->
-  <text x="350" y="188" text-anchor="middle" font-family="'Microsoft YaHei','PingFang SC',sans-serif" font-size="22" fill="url(#subGrad)" opacity="0.9" filter="url(#softNeon)">
-    基于 SpringAI, Neo4j 实现
-    <animate attributeName="opacity" values="0.9;0.55;0.9" dur="3s" repeatCount="indefinite"/>
-    <animate attributeName="dy" values="0;-2;0" dur="3s" repeatCount="indefinite"/>
-  </text>
-
-  <!-- ===== 底部装饰线 ===== -->
-  <line x1="180" y1="250" x2="520" y2="250" stroke="url(#ribbon1)" stroke-width="1.2" opacity="0.2">
-    <animate attributeName="x1" values="180;200;180" dur="6s" repeatCount="indefinite"/>
-    <animate attributeName="x2" values="520;500;520" dur="6s" repeatCount="indefinite"/>
-    <animate attributeName="opacity" values="0.2;0.05;0.2" dur="4s" repeatCount="indefinite"/>
-  </line>
-
-</svg>
+<pre>
+   SSSSSSSSSSSSSSS                                         iiii                                                     AAA               IIIIIIIIII
+ SS:::::::::::::::S                                       i::::i                                                   A:::A              I::::::::I
+S:::::SSSSSS::::::S                                        iiii                                                   A:::::A             I::::::::I
+S:::::S     SSSSSSS                                                                                              A:::::::A            II::::::II
+S:::::S           ppppp   ppppppppp   rrrrr   rrrrrrrrr  iiiiiiinnnn  nnnnnnnn       ggggggggg   ggggg          A:::::::::A             I::::I  
+S:::::S           p::::ppp:::::::::p  r::::rrr:::::::::r i:::::in:::nn::::::::nn    g:::::::::ggg::::g         A:::::A:::::A            I::::I  
+ S::::SSSS        p:::::::::::::::::p r:::::::::::::::::r i::::in::::::::::::::nn  g:::::::::::::::::g        A:::::A A:::::A           I::::I  
+  SS::::::SSSSS   pp::::::ppppp::::::prr::::::rrrrr::::::ri::::inn:::::::::::::::ng::::::ggggg::::::gg       A:::::A   A:::::A          I::::I  
+    SSS::::::::SS  p:::::p     p:::::p r:::::r     r:::::ri::::i  n:::::nnnn:::::ng:::::g     g:::::g       A:::::A     A:::::A         I::::I  
+       SSSSSS::::S p:::::p     p:::::p r:::::r     rrrrrrri::::i  n::::n    n::::ng:::::g     g:::::g      A:::::AAAAAAAAA:::::A        I::::I  
+            S:::::Sp:::::p     p:::::p r:::::r            i::::i  n::::n    n::::ng:::::g     g:::::g     A:::::::::::::::::::::A       I::::I  
+            S:::::Sp:::::p    p::::::p r:::::r            i::::i  n::::n    n::::ng::::::g    g:::::g    A:::::AAAAAAAAAAAAA:::::A      I::::I  
+SSSSSSS     S:::::Sp:::::ppppp:::::::p r:::::r           i::::::i n::::n    n::::ng:::::::ggggg:::::g   A:::::A             A:::::A   II::::::II
+S::::::SSSSSS:::::Sp::::::::::::::::p  r:::::r           i::::::i n::::n    n::::n g::::::::::::::::g  A:::::A               A:::::A  I::::::::I
+S:::::::::::::::SS p::::::::::::::pp   r:::::r           i::::::i n::::n    n::::n  gg::::::::::::::g A:::::A                 A:::::A I::::::::I
+ SSSSSSSSSSSSSSS   p::::::pppppppp     rrrrrrr           iiiiiiii nnnnnn    nnnnnn    gggggggg::::::gAAAAAAA                   AAAAAAAIIIIIIIIII
+                   p:::::p                                                                    g:::::g                                           
+                   p:::::p                                                        gggggg      g:::::g                                           
+                  p:::::::p                                                       g:::::gg   gg:::::g                                           
+                  p:::::::p                                                        g::::::ggg:::::::g                                           
+                  p:::::::p                                                         gg:::::::::::::g                                            
+                  ppppppppp                                                           ggg::::::ggg                                              
+                                                                                         gggggg                                                 
+</pre>
 </p>
 
 <p align="center">
