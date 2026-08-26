@@ -1,14 +1,16 @@
 ﻿server:
   port: 9999
+
 spring:
   application:
     name: medical-assistant
+
   datasource:
     url: jdbc:mysql://192.168.74.100:3306/medical?useUnicode=true&characterEncoding=UTF-8&serverTimezone=Asia/Shanghai
     username: root
-    password: 1234
+    password: 123456
     driver-class-name: com.mysql.cj.jdbc.Driver
-    hikari: # 连接池配置
+    hikari:
       maximum-pool-size: 10
       minimum-idle: 2
       connection-timeout: 30000
@@ -16,57 +18,70 @@ spring:
       keepalive-time: 120000
       idle-timeout: 300000
       max-lifetime: 600000
+
   data:
     neo4j:
       database: neo4j
-  neo4j: # neo4j配置
-    uri: bolt://192.168.150.109:7687
+
+  neo4j:
+    uri: bolt://192.168.74.100:7687
     authentication:
       username: neo4j
-      password: password123
+      password: 12345678
+
   jackson:
     default-property-inclusion: non_null
+
   ai:
     vectorstore:
-      type: none # 不适用默认装配的vectorStore对象
-    dashscope:
-      api-key: ${Alibaba_Key}
-      base-url: https://dashscope.aliyuncs.com
+      type: none
+
+    # 1. DeepSeek 大模型
+    openai:
+      api-key: ${Deepseek_Key}
+      base-url: https://api.deepseek.com
       chat:
         options:
-          model: qwen3.8-max #参数2.4万亿的超级牛逼的开源模型
-      embedding: # embedding模型配置
+          model: deepseek-v4-flash
+
+    # 2. Ollama 嵌入模型
+    ollama:
+      base-url: http://localhost:11434
+      embedding:
         options:
-          model: text-embedding-v4
-          dimensions: 1536
-      rerank: # 重排模型配置
+          model: bge-m3
+
+    # 3. Ollama 重排模型
+    rerank:
+      ollama:
+        base-url: http://localhost:11434
         options:
-          model: gte-rerank-v2
+          model: dengcao/Qwen3-Reranker-0.6B:F16
 
 mybatis-plus:
   configuration:
     map-underscore-to-camel-case: true
 
 jwt:
-  secret: cskaoyan #jwt秘钥
-  issuer: medical-assistant #发行者
-  expire-seconds: 72000 # 超时时间
+  secret: cskaoyan
+  issuer: medical-assistant
+  expire-seconds: 72000
 
 app:
   chat-context:
-    trigger-unsummarized-messages: 20 # 不触发压缩的最近消息轮次阈值
-    keep-recent-messages-after-compact: 3 #触发压缩之后保留的最近消息轮次数量
+    trigger-unsummarized-messages: 20
+    keep-recent-messages-after-compact: 3
   vectorstore:
     medical-case:
-      initialize-schema: true # 如果不存在则自动创建
-      index-name: medical_case # 病例库
+      initialize-schema: true
+      index-name: medical_case
     symptom:
-      index-name: medical_symptom # 症状库
+      index-name: medical_symptom
 
 external:
   es:
-    url: http://192.168.150.109:9200
-    embedding-dims: 1536
+    url: http://192.168.74.100:9200
+    embedding-dims: 1024          # bge-m3 是 1024 维
   symptom-align:
     vector-top-k: 6
     vector-threshold: 0.5
@@ -76,4 +91,3 @@ logging:
   level:
     root: INFO
     com.medical.assistant: INFO
-
