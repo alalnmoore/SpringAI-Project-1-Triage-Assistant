@@ -63,8 +63,8 @@ public class ChatServiceImpl implements ChatService {
 
     @Override
     public ChatResponse chat(String userId, ChatRequest request) {
-        // TODO 解析会话 resolveConversation(userId, request);
-        ConversationDO conversation = null;
+        // 解析会话，如果会话id不存在则创建新会话
+        ConversationDO conversation = resolveConversation(userId, request);
 
         // 执行分诊或者聊天
         ConversationDispatchResult dispatchResult = medicalConversationManager.dispatch(
@@ -81,7 +81,15 @@ public class ChatServiceImpl implements ChatService {
 
     @Override
     public Flux<ServerSentEvent<Map<String, Object>>> streamChat(String userId, ChatRequest request) {
-        return null;
+        // 解析会话，如果会话id不存在则创建新会话
+        ConversationDO conversation = resolveConversation(userId, request);
+        // 将流式分发事件转换为SSE事件流
+        return medicalConversationManager.streamDispatch(
+                        userId,
+                        conversation.getId(),
+                        request.message())
+                .map(event -> sseEventForAgentEvent(event, new StreamTurnContext(userId, request, conversation)))
+                .onErrorResume(ex -> errorEventStream(conversation, null));
     }
 
     private Flux<ServerSentEvent<Map<String, Object>>> errorEventStream(ConversationDO conversation,
@@ -91,7 +99,7 @@ public class ChatServiceImpl implements ChatService {
 
     @Override
     public ConversationDetailResponse getConversation(String userId, String conversationId) {
-        ConversationDO conversation = getOwnedConversation(conversationId);
+        ConversationDO conversation = getOwnedConversation(userId, conversationId);
         List<ConversationMessageItem> messages = conversationMessageMapper.selectList(new LambdaQueryWrapper<ConversationMessageDO>()
                         .eq(ConversationMessageDO::getConversationId, conversation.getId())
                         .eq(ConversationMessageDO::getVisibleInUi, 1)
@@ -121,7 +129,7 @@ public class ChatServiceImpl implements ChatService {
     @Override
     @Transactional
     public void deleteConversation(String userId, String conversationId) {
-        ConversationDO conversation = getOwnedConversation(conversationId);
+        ConversationDO conversation = getOwnedConversation(userId, conversationId);
         Long conversationDbId = conversation.getId();
         conversationMapper.update(null, new LambdaUpdateWrapper<ConversationDO>()
                 .set(ConversationDO::getDeleted, 1)
@@ -153,14 +161,25 @@ public class ChatServiceImpl implements ChatService {
         }
         // 查询conversationId对应的会话信息
         Long conversationDbId = Long.parseLong(request.conversationId());
-        return conversationMapper.selectById(conversationDbId);
-
+        ConversationDO conversation = conversationMapper.selectById(conversationDbId);
+        if (conversation == null) {
+            throw new NotFoundException("conversation not found");
+        }
+        // 校验会话归属，防止越权访问其他用户的会话
+        if (!userId.equals(conversation.getUserId())) {
+            throw new NotFoundException("conversation not found");
+        }
+        return conversation;
     }
 
-    private ConversationDO getOwnedConversation(String conversationId) {
+    private ConversationDO getOwnedConversation(String userId, String conversationId) {
         Long conversationDbId = parseConversationId(conversationId);
         ConversationDO conversation = conversationMapper.selectById(conversationDbId);
         if (conversation == null) {
+            throw new NotFoundException("conversation not found");
+        }
+        // 校验会话归属，防止越权访问其他用户的会话
+        if (!userId.equals(conversation.getUserId())) {
             throw new NotFoundException("conversation not found");
         }
         return conversation;

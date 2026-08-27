@@ -52,9 +52,8 @@ public class NaturalTimeParseTool {
         try {
             // 以指定格式的当前时间作为时间基准
             String timebase = LocalDateTime.now(clock).format(BASE_FORMATTER);
-            // 基于基准时间解析时间字符串得到解析结果，如果解析结果是一个时间点List的size为1，如果是一个范围list的size为2
-            // TODO TimeNLPUtil.parse(text, timebase);
-            List<TimeNLP> values = null;
+            // 基于基准时间解析时间字符串得到解析结果
+            List<TimeNLP> values = TimeNLPUtil.parse(text, timebase);
             if (values == null || values.isEmpty()) {
                 return "";
             }

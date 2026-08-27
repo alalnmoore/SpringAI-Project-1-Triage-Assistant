@@ -38,20 +38,20 @@ public class ChatToolMessageInterceptor extends ToolInterceptor {
 
     @Override
     public ToolCallResponse interceptToolCall(ToolCallRequest request, ToolCallHandler handler) {
-        // TODO 校验工具调用请求secureCaseToolRequest(request);
-        Boolean isSecure = null;
+        // 校验工具调用请求
+        Boolean isSecure = secureCaseToolRequest(request);
         if (!isSecure) {
             // 如果不是安全的工具调用则返回失败的响应
             ToolCallResponse response = failedToolResponse(request);
             // 保存这条失败的工具调用消息
-            // TODO persistToolResultSummaryQuietly(request, response);
+            persistToolResultSummaryQuietly(request, response);
             return response;
         }
 
         // 正常调用工具执行
         ToolCallResponse response = handler.call(request);
         // 保存成功的工具调用消息
-        // TODO persistToolResultSummaryQuietly(request, response);
+        persistToolResultSummaryQuietly(request, response);
         return response;
     }
 

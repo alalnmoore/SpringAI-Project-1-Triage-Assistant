@@ -32,16 +32,14 @@ public class ChatMemoryCompactor {
 
     public void compact(String userId, Long conversationId) {
         // 查询指定用户会话的摘要记忆
-        // TODO summaryStore.load(userId, conversationId);
-        ConversationChatSummaryDO summary = null;
+        ConversationChatSummaryDO summary = summaryStore.load(userId, conversationId);
         // 获取上次压缩的最后一轮会话的turnId
         Long lastSummarizedTurnId = summary == null ? null : summary.getLastSummarizedTurnId();
         // 获取摘要文本
         String existingSummary = summary == null ? "" : defaultText(summary.getSummaryText());
 
         // 获取自上次压缩之后的turnId集合
-        // TODO selectChatTurnIdsAfter(conversationId, lastSummarizedTurnId);
-        List<Long> turnIds = null;
+        List<Long> turnIds = selectChatTurnIdsAfter(conversationId, lastSummarizedTurnId);
         // 获取触发压缩的轮次阈值
         int triggerTurns = properties.getTriggerUnsummarizedMessages();
         // 获取触发压缩后，可以保留的最近对话的轮次数量
@@ -50,28 +48,26 @@ public class ChatMemoryCompactor {
             return;
         }
         // 需要压缩的轮次数量
-        // TODO turnIds.size() - keepTurns;
-        int archiveEnd = -1;
+        int archiveEnd = turnIds.size() - keepTurns;
+        // 如果需要保留的最近轮次数量不小于全部轮次数量，则本次不压缩
+        if (archiveEnd <= 0) {
+            return;
+        }
         // 截取需要压缩的turnId集合
-        // TODO turnIds.subList(0, archiveEnd);
-        List<Long> archivedTurnIds = null;
+        List<Long> archivedTurnIds = turnIds.subList(0, archiveEnd);
         // 获取需要保留到最近消息中的turnId集合
-        // TODO turnIds.subList(archiveEnd, turnIds.size());
-        List<Long> keptTurnIds = null;
+        List<Long> keptTurnIds = turnIds.subList(archiveEnd, turnIds.size());
         // 根据turnId集合查询需要压缩的消息集合
-        // TODO selectChatMessagesByTurnIds(conversationId, archivedTurnIds);
-        List<ConversationMessageDO> archivedMessages = null;
+        List<ConversationMessageDO> archivedMessages = selectChatMessagesByTurnIds(conversationId, archivedTurnIds);
         if (archivedMessages == null || archivedMessages.isEmpty()) {
             return;
         }
         // 根据turnId查询需要保留的消息集合
-        // TODO selectChatMessagesByTurnIds(conversationId, keptTurnIds);
-        List<ConversationMessageDO> overlapMessages = null;
+        List<ConversationMessageDO> overlapMessages = selectChatMessagesByTurnIds(conversationId, keptTurnIds);
         // 计算本次压缩的最后一轮的turnId
         Long summarizedTurnId = archivedTurnIds.get(archivedTurnIds.size() - 1);
         // 利用模型进行压缩
-        // TODO summarize(existingSummary, archivedMessages, overlapMessages);
-        String newSummary = null;
+        String newSummary = summarize(existingSummary, archivedMessages, overlapMessages);
         if (!StringUtils.isEmpty(newSummary)) {
             // 保存用户会话的最新摘要信息
             summaryStore.upsert(userId, conversationId, newSummary, summarizedTurnId);
@@ -117,8 +113,7 @@ public class ChatMemoryCompactor {
         String source = buildCompactSource(existingSummary, archivedMessages, overlapMessages);
         try {
             // 调用模型压缩
-            // TODO compactPrompt(source);
-            String message = null;
+            String message = compactPrompt(source);
             String text = chatModel.call(message);
             if (text != null && !text.isBlank()) {
                 return text.trim();

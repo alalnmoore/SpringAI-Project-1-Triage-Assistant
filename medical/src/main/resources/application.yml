@@ -34,7 +34,7 @@ spring:
       base-url: https://dashscope.aliyuncs.com
       chat:
         options:
-          model: qwen3.8-max #参数2.4万亿的超级牛逼的开源模型
+          model: qwen3.7-max #这个是纯文本模型，如果是多模态接口会报错
       embedding: # embedding模型配置
         options:
           model: text-embedding-v4

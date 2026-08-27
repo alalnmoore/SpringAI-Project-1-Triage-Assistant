@@ -49,8 +49,7 @@ public class CaseSearchTool {
             return new CaseSearchResult(false, List.of(), "Case search requires symptomText.");
         }
         // 基于symptomText语义查询，以及userId，subjectId，data元数据过滤查询满足条件的数据
-        // TODO searchStore.search(userId, resolvedSubjectId, parsedDate, symptomText);
-        List<CaseSearchCaseResult> cases = null;
+        List<CaseSearchCaseResult> cases = searchStore.search(userId, resolvedSubjectId, parsedDate, symptomText);
         // 返回结果
         return new CaseSearchResult(!cases.isEmpty(),
                 cases,

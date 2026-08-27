@@ -67,8 +67,7 @@ public class LlmReactRouterAgent implements RouterAgent {
     public IntentRouteDecision route(String message) {
         try {
             // 调用模型，根据用户输入的消息判断用户的意图
-            // TODO reactAgent.call(message, buildConfig());
-            AssistantMessage assistantMessage = null;
+            AssistantMessage assistantMessage = reactAgent.call(message, buildConfig());
             // 解析模型返回的结果
             RouterOutput output = parseOutput(assistantMessage.getText());
             // 根据模型返回的意图名称获取对应的枚举值
@@ -101,6 +100,14 @@ public class LlmReactRouterAgent implements RouterAgent {
         }
         String normalized = text.replaceAll("\\s+", " ").trim();
         return normalized.length() <= 80 ? normalized : normalized.substring(0, 80);
+    }
+
+    /*
+        调用路由ReactAgent时，构造RunnableConfig对象。
+        路由只需要获取模型对单条消息的意图判定结果，不需要跨轮次状态。
+     */
+    private RunnableConfig buildConfig() {
+        return RunnableConfig.builder().build();
     }
 
     @Data

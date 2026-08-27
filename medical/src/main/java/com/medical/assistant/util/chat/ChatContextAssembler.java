@@ -78,17 +78,14 @@ public class ChatContextAssembler {
     public List<Message> toReactMessages(ChatContext context) {
         List<Message> messages = new ArrayList<>();
         // 根据模版生成一条特殊的字符串内容说明消息的结构: 历史摘要，最近消息，病患列表
-        // TODO memoryContext(context);
-        String textContent = null;
+        String textContent = memoryContext(context);
         // 将其作为一条特殊的用户消息
-        // TODO new UserMessage(textContent);
-        UserMessage specMessage = null;
+        UserMessage specMessage = new UserMessage(textContent);
         // 添加用户消息
         messages.add(specMessage);
         // 针对每一条最近的消息，转化为一个Message对象
         for (ConversationMessageDO row : context.recentMessages()) {
-            // TODO row -> message转化toSpringMessage(row);
-            Message message = null;
+            Message message = toSpringMessage(row);
             if (message != null) {
                 messages.add(message);
             }

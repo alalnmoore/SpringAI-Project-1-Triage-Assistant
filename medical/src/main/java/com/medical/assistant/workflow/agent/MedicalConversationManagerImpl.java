@@ -66,18 +66,21 @@ public class MedicalConversationManagerImpl implements MedicalConversationManage
                                                Long conversationId,
                                                String message) {
         // 构造RunnableConfig对象, 主要是基于conversationId设置threadId
-        // TODO buildFlowConfig(conversationId);
-        RunnableConfig config = null;
-        // TODO 判断当前会话是否正在分诊中 consultationStateStore.isTriageActive(conversationId)
-        Boolean isTriageActive = null;
+        RunnableConfig config = buildFlowConfig(conversationId);
+        // 判断当前会话是否正在分诊中
+        Boolean isTriageActive = consultationStateStore.isTriageActive(conversationId);
         if (isTriageActive) {
             return executeResumedConsultation(config, userId, conversationId, message);
         }
 
+        // 路由用户意图：普通聊天走聊天Agent，明确分诊诉求才开启新的分诊
+        IntentRouteDecision decision = routerAgent.route(message);
+        if (IntentType.CHAT.equals(decision.intent())) {
+            return executeChat(userId, conversationId, message);
+        }
 
         // 开启一次新的分诊, 创建新的ConsultationState对象
-        // TODO  consultationStateStore.newConsultationState(userId, conversationId);
-        ConsultationState consultationState = null;
+        ConsultationState consultationState = consultationStateStore.newConsultationState(userId, conversationId);
         return executeNewConsultation(
                 consultationState,
                 config,
@@ -92,7 +95,106 @@ public class MedicalConversationManagerImpl implements MedicalConversationManage
     public Flux<AgentStreamEvent> streamDispatch(String userId,
                                                  Long conversationId,
                                                  String message) {
-        return null;
+        // 构造RunnableConfig对象, 主要是基于conversationId设置threadId
+        RunnableConfig config = buildFlowConfig(conversationId);
+        // 判断当前会话是否正在分诊中
+        Boolean isTriageActive = consultationStateStore.isTriageActive(conversationId);
+        if (isTriageActive) {
+            return streamResumedConsultation(config, userId, conversationId, message);
+        }
+
+        // 路由用户意图：普通聊天走聊天Agent，明确分诊诉求才开启新的分诊
+        IntentRouteDecision decision = routerAgent.route(message);
+        if (IntentType.CHAT.equals(decision.intent())) {
+            return streamChat(userId, conversationId, message);
+        }
+
+        // 开启一次新的分诊, 创建新的ConsultationState对象
+        ConsultationState consultationState = consultationStateStore.newConsultationState(userId, conversationId);
+        return streamNewConsultation(consultationState, config, conversationId, userId, message);
+    }
+
+    // 执行普通聊天的流式版本：开启一轮对话，组装上下文，流式调用聊天Agent
+    private Flux<AgentStreamEvent> streamChat(String userId,
+                                              Long conversationId,
+                                              String message) {
+        // 开启一轮对话，保存用户消息并获取turnId（方法级变量，供正常路径与异常路径共用）
+        ConversationMemory.Turn turn = null;
+        try {
+            turn = conversationMemory.startTurn(conversationId, message);
+            // 提取为effectively final，供lambda引用
+            Long turnId = turn.turnId();
+            // 组装发送给模型的上下文（历史摘要、病患列表、最近消息）
+            ChatContext context = conversationMemory.assembleChatContext(userId, conversationId);
+            // 累积流式回复的完整文本，用于结束事件和持久化
+            StringBuilder fullReply = new StringBuilder();
+            // 流式调用聊天Agent，将文本增量转换为MESSAGE_DELTA事件，边累积边推送
+            return userChatAgent.streamExecute(userId, conversationId, turnId, context)
+                    // 流式调用失败时，返回错误消息并继续正常完成流程
+                    .onErrorResume(ex -> {
+                        log.warn("Failed to stream chat reply. conversationId={}, turnId={}",
+                                conversationId, turnId, ex);
+                        return Flux.just(CHAT_ERROR_MESSAGE);
+                    })
+                    .doOnNext(fullReply::append)
+                    .map(AgentStreamEvent::messageDelta)
+                    // 增量流结束后追加一个result事件，携带完整回复标记结束
+                    .concatWith(Flux.defer(() -> Flux.just(AgentStreamEvent.result(
+                            new ConversationDispatchResult(fullReply.toString(), false)))))
+                    // 流式回复结束后持久化本轮聊天消息
+                    .doOnComplete(() -> conversationMemory.completeChatTurn(
+                            userId, conversationId, turnId, fullReply.toString()));
+        } catch (Exception ex) {
+            log.warn("Failed to stream chat. conversationId={}, userId={}", conversationId, userId, ex);
+            // 如果startTurn已成功（用户消息已落库），补一条失败助手消息保持轮次完整；否则不落库
+            if (turn != null) {
+                conversationMemory.failTurn(userId, conversationId, turn.turnId(),
+                        CHAT_ERROR_MESSAGE, true, LocalDateTime.now());
+            }
+            return Flux.just(AgentStreamEvent.result(
+                    new ConversationDispatchResult(CHAT_ERROR_MESSAGE, false)));
+        }
+    }
+
+    // 开启一次新的分诊并流式执行
+    private Flux<AgentStreamEvent> streamNewConsultation(ConsultationState state,
+                                                         RunnableConfig config,
+                                                         Long conversationId,
+                                                         String userId,
+                                                         String message) {
+        try {
+            // 设置ConsultationState对象的默认值，更新conversation表中的分诊状态等字段
+            consultationStateStore.saveTriageStarted(state);
+            // 构造输入的Map，主要包括用户当前的message以及ConsultationState对象
+            Map<String, Object> input = buildWorkflowInput(state, message);
+            // 流式执行分诊工作流，将节点输出转换为AgentStreamEvent
+            return medicalTriageWorkflow.stream(input, config)
+                    .map(this::streamEventForNodeOutput);
+        } catch (Exception ex) {
+            log.warn("Failed to stream new consultation. conversationId={}, threadId={}",
+                    conversationId, config.threadId().orElse(null), ex);
+            return Flux.just(AgentStreamEvent.result(
+                    new ConversationDispatchResult(TRIAGE_STATE_INVALID_MESSAGE, true)));
+        }
+    }
+
+    // 继续恢复执行进行中的分诊（流式）
+    private Flux<AgentStreamEvent> streamResumedConsultation(RunnableConfig config,
+                                                             String userId,
+                                                             Long conversationId,
+                                                             String message) {
+        try {
+            // 针对中断恢复构造RunnableConfig对象
+            RunnableConfig resumeConfig = buildResumeConfig(config, message);
+            // 流式执行恢复的分诊工作流，将节点输出转换为AgentStreamEvent
+            return medicalTriageWorkflow.stream((Map<String, Object>) null, resumeConfig)
+                    .map(this::streamEventForNodeOutput);
+        } catch (Exception ex) {
+            log.warn("Failed to stream resumed consultation. conversationId={}, threadId={}",
+                    conversationId, config.threadId().orElse(null), ex);
+            return Flux.just(AgentStreamEvent.result(
+                    new ConversationDispatchResult(TRIAGE_STATE_INVALID_MESSAGE, true)));
+        }
     }
 
     private AgentStreamEvent streamEventForNodeOutput(NodeOutput nodeOutput) {
@@ -158,8 +260,7 @@ public class MedicalConversationManagerImpl implements MedicalConversationManage
             OverAllState finalState = maybeState.orElseThrow(
                     () -> new IllegalStateException("New consultation workflow completed without final state."));
             // 构造返回值，清理本次分诊的运行时状态
-            // TODO return completeFromFinalState(finalState);
-            return null;
+            return completeFromFinalState(finalState);
         } catch (Exception ex) {
             log.warn("Failed to start consultation workflow. conversationId={}, threadId={}",
                     conversationId,
@@ -167,8 +268,7 @@ public class MedicalConversationManagerImpl implements MedicalConversationManage
                     ex);
             ex.printStackTrace();
             // 构造代表异常的分诊结果对象
-            // TODO return terminateInvalidTriage(conversationId, userId);
-            return null;
+            return terminateInvalidTriage(conversationId, userId);
         }
     }
 
@@ -178,15 +278,13 @@ public class MedicalConversationManagerImpl implements MedicalConversationManage
                                                                   Long conversationId,
                                                                   String message) {
         // 针对中断恢复构造RunnableConfig对象
-        // TODO buildResumeConfig(config, message)
-        RunnableConfig resumeConfig = null;
+        RunnableConfig resumeConfig = buildResumeConfig(config, message);
         try {
             Optional<OverAllState> maybeState = medicalTriageWorkflow.invoke((Map<String, Object>) null, resumeConfig);
             OverAllState finalState = maybeState.orElseThrow(
                     () -> new IllegalStateException("Resumed consultation workflow completed without final state."));
             // 构造最终响应的结果
-            // TODO return completeFromFinalState(finalState);
-            return null;
+            return completeFromFinalState(finalState);
         } catch (Exception ex) {
             ex.printStackTrace();
             log.warn("Failed to resume active consultation workflow. conversationId={}, threadId={}",
@@ -196,30 +294,47 @@ public class MedicalConversationManagerImpl implements MedicalConversationManage
             // 如果抛出异常，则认为本次分诊过程终止：
             // 修改conversation表中记录的分诊状态为已结束，清理activeSubjectId，activeCaseId
             // 返回表示无效的分诊结果的ConversationDispatchResult对象
-            // TODO return terminateInvalidTriage(conversationId, userId);
-            return null;
+            return terminateInvalidTriage(conversationId, userId);
         }
     }
 
 
     private ConversationDispatchResult terminateInvalidTriage(Long conversationId, String userId) {
-        // TODO 构造异常返回结果 invalidTriageStateResult();
-        ConversationDispatchResult invalidResult = null;
+        // 构造异常返回结果
+        ConversationDispatchResult invalidResult = invalidTriageStateResult();
 
 
         // 如果有病例，则更新case表中的数据为异常终止
         ConversationDO conversationDO = consultationStateStore.getById(conversationId);
-        if (conversationDO.getActiveCaseId() != null) {
+        if (conversationDO != null && conversationDO.getActiveCaseId() != null) {
             caseStore.markTerminal(conversationDO.getActiveCaseId(), null
                     , MedicalTriageWorkflow.OUTCOME_ERROR, invalidResult.reply());
         }
 
-        // TODO  清理会话状态 consultationStateStore.clearConversationTriageState(conversationId);
+        // 清理会话状态
+        consultationStateStore.clearConversationTriageState(conversationId);
 
         // 清理本次分诊的运行时状态
-        // TODO graphCheckpointStore.deleteWorkflowCheckpoint(conversationId.toString());
-        ;
+        graphCheckpointStore.deleteWorkflowCheckpoint(conversationId.toString());
         return invalidResult;
+    }
+
+    // 执行普通聊天：开启一轮对话，组装上下文，调用聊天Agent
+    private ConversationDispatchResult executeChat(String userId,
+                                                   Long conversationId,
+                                                   String message) {
+        try {
+            // 开启一轮对话，保存用户消息并获取turnId
+            ConversationMemory.Turn turn = conversationMemory.startTurn(conversationId, message);
+            // 组装发送给模型的上下文（历史摘要、病患列表、最近消息）
+            ChatContext context = conversationMemory.assembleChatContext(userId, conversationId);
+            // 调用聊天Agent，获取模型回复
+            String reply = userChatAgent.execute(userId, conversationId, turn.turnId(), context);
+            return new ConversationDispatchResult(reply, false);
+        } catch (Exception ex) {
+            log.warn("Failed to execute chat. conversationId={}, userId={}", conversationId, userId, ex);
+            return new ConversationDispatchResult(CHAT_ERROR_MESSAGE, false);
+        }
     }
 
     private Map<String, Object> buildWorkflowInput(ConsultationState state, String message) {
@@ -262,7 +377,7 @@ public class MedicalConversationManagerImpl implements MedicalConversationManage
                 completed);
         if (completed) {
             // 释放本次分诊所保存的所有状态
-            // TODO graphCheckpointStore.deleteWorkflowCheckpoint(String.valueOf(latestState.getConversationId()));
+            graphCheckpointStore.deleteWorkflowCheckpoint(String.valueOf(latestState.getConversationId()));
         }
         return result;
     }

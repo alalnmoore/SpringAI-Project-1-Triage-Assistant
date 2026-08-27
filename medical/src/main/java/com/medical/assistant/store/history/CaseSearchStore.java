@@ -45,11 +45,10 @@ public class CaseSearchStore {
                     .query(symptomText)
                     .topK(VECTOR_LIMIT)
                     .similarityThreshold(VECTOR_THRESHOLD)
-                    // 引用于过滤元数据的表达式
-                    // TODO .filterExpression(caseSnapshotFilter(userId, subjectId, date))
+                    // 用于过滤元数据的表达式
+                    .filterExpression(caseSnapshotFilter(userId, subjectId, date))
                     .build();
-            // TODO medicalCaseElasticsearchVectorStore.similaritySearch(request);
-            List<Document> documents = null;
+            List<Document> documents = medicalCaseElasticsearchVectorStore.similaritySearch(request);
             if (documents == null || documents.isEmpty()) {
                 return List.of();
             }

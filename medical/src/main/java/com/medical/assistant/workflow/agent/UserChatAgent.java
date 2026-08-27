@@ -2,6 +2,7 @@ package com.medical.assistant.workflow.agent;
 
 import com.alibaba.cloud.ai.graph.RunnableConfig;
 import com.alibaba.cloud.ai.graph.agent.ReactAgent;
+import com.alibaba.cloud.ai.graph.exception.GraphRunnerException;
 import com.medical.assistant.bo.chat.ChatContext;
 import com.medical.assistant.tool.chat.ChatToolMessageInterceptor;
 import com.medical.assistant.service.chat.ConversationMemory;
@@ -86,9 +87,9 @@ public class UserChatAgent {
                 .name(AGENT_NAME)
                 .model(chatModel)
                 .systemPrompt(SYSTEM_PROMPT + "\n" + TRIAGE_SUMMARY_MEMORY_RULE)
-                .instruction(INSTRUCTION);
-                // TODO .methodTools(caseSearchTool, naturalTimeParseTool)
-                // TODO .interceptors(chatToolMessageInterceptor);
+                .instruction(INSTRUCTION)
+                .methodTools(caseSearchTool, naturalTimeParseTool)
+                .interceptors(chatToolMessageInterceptor);
         this.reactAgent = builder.build();
     }
 
@@ -98,29 +99,34 @@ public class UserChatAgent {
                           ChatContext context) {
         RunnableConfig config = buildConfig(userId, conversationId, turnId);
         try {
-            //TODO 将上下文转化文消息集合 chatContextAssembler.toReactMessages(context);
-            List<Message> reactMessages = null;
+            // 将上下文转化为消息集合
+            List<Message> reactMessages = chatContextAssembler.toReactMessages(context);
             AssistantMessage assistantMessage = reactAgent.call(
                     reactMessages,
                     config);
             String finalReply = assistantMessage == null ? DEFAULT_REPLY : assistantMessage.getText();
             // 保存模型返回的聊天消息
-            // conversationMemory.completeChatTurn(userId, conversationId, turnId, finalReply);
+            conversationMemory.completeChatTurn(userId, conversationId, turnId, finalReply);
             return finalReply;
         } catch (Exception ex) {
             log.warn("User chat agent failed. conversationId={}, turnId={}",
                     conversationId, turnId, ex);
             // 保存一条聊天失败的消息
-            // conversationMemory.failTurn(userId, conversationId, turnId, ERROR_REPLY, true, LocalDateTime.now());
+            conversationMemory.failTurn(userId, conversationId, turnId, ERROR_REPLY, true, LocalDateTime.now());
             return ERROR_REPLY;
         }
     }
 
     public Flux<String> streamExecute(String userId,
-                                                    Long conversationId,
-                                                    Long turnId,
-                                                    ChatContext context) {
-        return null;
+                                      Long conversationId,
+                                      Long turnId,
+                                      ChatContext context) throws GraphRunnerException {
+        RunnableConfig config = buildConfig(userId, conversationId, turnId);
+        // 将上下文转化为消息集合（异常会向上传播，由调用方统一处理）
+        List<Message> reactMessages = chatContextAssembler.toReactMessages(context);
+        // 流式调用ReactAgent，逐条增量消息转成文本增量
+        return reactAgent.streamMessages(reactMessages, config)
+                .map(message -> message == null ? "" : defaultText(message.getText()));
     }
 
     /*
@@ -144,6 +150,10 @@ public class UserChatAgent {
 
     private boolean hasText(String value) {
         return value != null && !value.isBlank();
+    }
+
+    private String defaultText(String value) {
+        return value == null ? "" : value;
     }
 
     private boolean isAssistantMessage(Message message) {
