@@ -153,6 +153,120 @@ public class MedicalTriageWorkflow extends FlowAgent {
         //   FOLLOWUP + 无activeSubjectId → wait_subject_input（身份不明确，追问身份）
         //   FOLLOWUP + 有activeSubjectId → wait_case_input（身份确认但无症状，追问症状）
         //   CANCEL → END
+        graph.addConditionalEdges(
+                NODE_SUBJECT_RESOLVE,
+                AsyncEdgeAction.edge_async(overallState -> {
+                    String outcome = read(overallState, KEY_FLOW_OUTCOME, String.class, OUTCOME_CONTINUE);
+                    if (OUTCOME_CANCEL.equals(outcome)) {
+                        return StateGraph.END;
+                    }
+                    if (OUTCOME_CONTINUE.equals(outcome)) {
+                        return NODE_CASE_BIND;
+                    }
+                    // FOLLOWUP：根据是否已确认身份分叉
+                    ConsultationState state = resolveSessionState(overallState);
+                    if (state != null && state.getActiveSubjectId() != null) {
+                        return NODE_WAIT_CASE_INPUT;
+                    }
+                    return NODE_WAIT_SUBJECT_INPUT;
+                }),
+                Map.of(
+                        NODE_CASE_BIND, NODE_CASE_BIND,
+                        NODE_WAIT_SUBJECT_INPUT, NODE_WAIT_SUBJECT_INPUT,
+                        NODE_WAIT_CASE_INPUT, NODE_WAIT_CASE_INPUT,
+                        StateGraph.END, StateGraph.END
+                )
+        );
+
+        // case_bind 的条件边：
+        //   CONTINUE → slot_extract（症状有效，病例创建成功）
+        //   FOLLOWUP → wait_case_input（症状不足，继续追问）
+        //   CANCEL → END（超出重试次数）
+        graph.addConditionalEdges(
+                NODE_CASE_BIND,
+                AsyncEdgeAction.edge_async(overallState -> {
+                    String outcome = read(overallState, KEY_FLOW_OUTCOME, String.class, OUTCOME_CONTINUE);
+                    if (OUTCOME_CANCEL.equals(outcome)) {
+                        return StateGraph.END;
+                    }
+                    if (OUTCOME_FOLLOWUP.equals(outcome)) {
+                        return NODE_WAIT_CASE_INPUT;
+                    }
+                    return NODE_SLOT_EXTRACT;
+                }),
+                Map.of(
+                        NODE_SLOT_EXTRACT, NODE_SLOT_EXTRACT,
+                        NODE_WAIT_CASE_INPUT, NODE_WAIT_CASE_INPUT,
+                        StateGraph.END, StateGraph.END
+                )
+        );
+
+        // wait_slot_input → slot_extract（用户回答追问后恢复抽取）
+        graph.addEdge(NODE_WAIT_SLOT_INPUT, NODE_SLOT_EXTRACT);
+
+        // slot_extract 的条件边：
+        //   CANCEL → END（中断恢复时用户取消分诊）
+        //   其余 → slot_plan（继续规划下一步追问或进入归一化）
+        graph.addConditionalEdges(
+                NODE_SLOT_EXTRACT,
+                AsyncEdgeAction.edge_async(overallState -> {
+                    String outcome = read(overallState, KEY_FLOW_OUTCOME, String.class, OUTCOME_CONTINUE);
+                    if (OUTCOME_CANCEL.equals(outcome)) {
+                        return StateGraph.END;
+                    }
+                    return NODE_SLOT_PLAN;
+                }),
+                Map.of(
+                        NODE_SLOT_PLAN, NODE_SLOT_PLAN,
+                        StateGraph.END, StateGraph.END
+                )
+        );
+
+        // slot_plan 的条件边：
+        //   CONTINUE → slot_ask（还有需要追问的 slot）
+        //   FINALIZE → symptom_align_prepare（slot 收集完毕，进入归一化）
+        //   CANCEL → END（超出轮次或异常终止）
+        graph.addConditionalEdges(
+                NODE_SLOT_PLAN,
+                AsyncEdgeAction.edge_async(overallState -> {
+                    String outcome = read(overallState, KEY_FLOW_OUTCOME, String.class, OUTCOME_CONTINUE);
+                    if (OUTCOME_CANCEL.equals(outcome)) {
+                        return StateGraph.END;
+                    }
+                    if (OUTCOME_FINALIZE.equals(outcome)) {
+                        return NODE_SYMPTOM_ALIGN_PREPARE;
+                    }
+                    return NODE_SLOT_ASK;
+                }),
+                Map.of(
+                        NODE_SLOT_ASK, NODE_SLOT_ASK,
+                        NODE_SYMPTOM_ALIGN_PREPARE, NODE_SYMPTOM_ALIGN_PREPARE,
+                        StateGraph.END, StateGraph.END
+                )
+        );
+
+        // slot_ask 的条件边：
+        //   FOLLOWUP → wait_slot_input（生成追问后中断等待用户回答）
+        //   CONTINUE → symptom_align_prepare（追问完毕，直接进入归一化）
+        //   CANCEL → END
+        graph.addConditionalEdges(
+                NODE_SLOT_ASK,
+                AsyncEdgeAction.edge_async(overallState -> {
+                    String outcome = read(overallState, KEY_FLOW_OUTCOME, String.class, OUTCOME_FOLLOWUP);
+                    if (OUTCOME_CANCEL.equals(outcome)) {
+                        return StateGraph.END;
+                    }
+                    if (OUTCOME_CONTINUE.equals(outcome)) {
+                        return NODE_SYMPTOM_ALIGN_PREPARE;
+                    }
+                    return NODE_WAIT_SLOT_INPUT;
+                }),
+                Map.of(
+                        NODE_WAIT_SLOT_INPUT, NODE_WAIT_SLOT_INPUT,
+                        NODE_SYMPTOM_ALIGN_PREPARE, NODE_SYMPTOM_ALIGN_PREPARE,
+                        StateGraph.END, StateGraph.END
+                )
+        );
 
         return graph;
     }

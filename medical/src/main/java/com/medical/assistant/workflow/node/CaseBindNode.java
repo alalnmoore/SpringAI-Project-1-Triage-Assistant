@@ -53,26 +53,22 @@ public class CaseBindNode extends AbstractConsultationWorkflowNode {
     @Override
     public Map<String, Object> apply(OverAllState overallState) {
         // 读取OverAllState中的ConsultationState
-        // TODO readSessionState(overallState);
-        ConsultationState state = null;
+        ConsultationState state = readSessionState(overallState);
         // 判断是否是中断恢复，并判断用户是否输入了重开，或者取消意图
-        // TODO resumedControlOutputIfNeeded(overallState, state);
-        Map<String, Object> controlOutput = null;
+        Map<String, Object> controlOutput = resumedControlOutputIfNeeded(overallState, state);
         if (controlOutput != null) {
             return controlOutput;
         }
         // 基于模型判断用户是否输入了有效的case 症状
-        // TODO bindCase(state, readUserMessage(overallState));
-        CaseBindOutput outcome = null;
+        CaseBindOutput outcome = bindCase(state, readUserMessage(overallState));
         // 获取CaseBind节点抽取出的症状信息
         String caseSymptomDescription = trimToNull(outcome.getCaseSymptomDescription());
         if (!outcome.getIsSymptomDescription() || isBlank(caseSymptomDescription)) {
             // 如果没有抽取到合适的症状信息，则触发中断追问
-            // TODO return handleCaseBindRetry(state, outcome, Map.of());
-            return null;
+            return handleCaseBindRetry(state, outcome, Map.of());
         }
         // 针对当前的病患创建新的case
-        // TODO applyNewCase(state, caseSymptomDescription);
+        applyNewCase(state, caseSymptomDescription);
         return output(state, OUTCOME_CONTINUE, null, Map.of());
     }
 
@@ -105,8 +101,7 @@ public class CaseBindNode extends AbstractConsultationWorkflowNode {
     protected void applyNewCase(ConsultationState state, String rawSymptom) {
         Long subjectId = state.getActiveSubjectId();
         // 在数据库中保存case信息
-        // TODO consultationCaseStore.create(state.getConversationId(), subjectId, rawSymptom);
-        ConsultationCaseDO row = null;
+        ConsultationCaseDO row = consultationCaseStore.create(state.getConversationId(), subjectId, rawSymptom);
 
         Long caseId = row.getId();
         state.setActiveCaseId(caseId);
@@ -116,9 +111,9 @@ public class CaseBindNode extends AbstractConsultationWorkflowNode {
         caseContext.setCaseId(caseId);
         caseContext.setRawSymptom(rawSymptom);
         // 清理之前在SubjectResolveNode中收集的性别，年龄，症状, 以及casebind重试次数
-        // TODO clearState(state);
+        clearState(state);
         // 更新conversation表中的activeCaseId
-        // TODO consultationStateStore.updateActiveCase(state);
+        consultationStateStore.updateActiveCase(state);
     }
 
     protected void clearState(ConsultationState state) {
@@ -129,8 +124,7 @@ public class CaseBindNode extends AbstractConsultationWorkflowNode {
     }
 
     public CaseBindOutput bindCase(ConsultationState state, String userMessage) {
-        // TODO buildCaseBindInput(userMessage);
-        String input = null;
+        String input = buildCaseBindInput(userMessage);
         return callStructuredAgent(
                 caseBindAgent,
                 input,

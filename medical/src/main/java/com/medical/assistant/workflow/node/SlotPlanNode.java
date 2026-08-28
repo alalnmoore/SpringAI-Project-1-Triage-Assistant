@@ -190,23 +190,28 @@ public class SlotPlanNode extends AbstractSlotWorkflowNode {
         List<String> missingSlots = read(overallState, "missingSlots", List.class, List.of());
 
         // 计算是否还有下一轮收集，如果还有的话，计算出下一轮要收集的目标症状slot集合
-        // TODO planSlotCollection(state, missingSlots);
-        SlotPlanDecision decision = null;
+        SlotPlanDecision decision = planSlotCollection(state, missingSlots);
 
         // 如果发现追问轮次达到上限，或者无效追问次数达到上限，则终止分诊流程
         if (decision.decision() == SlotPlanDecisionType.CANCEL) {
-            // TODO 更新case表数据 markActiveCaseTerminal(state, OUTCOME_CANCEL, decision.finalMessage());
-
+            // 更新case表数据
+            markActiveCaseTerminal(state, OUTCOME_CANCEL, decision.finalMessage());
             // 更新conversation表数据
-            // TODO return terminalOutput(state, OUTCOME_CANCEL, decision.finalMessage(), Map.of());
+            return terminalOutput(state, OUTCOME_CANCEL, decision.finalMessage(), Map.of());
         }
+
+        // CONTINUE_DOWNSTREAM：所有 slot 收集完毕，进入归一化阶段
+        if (decision.decision() == SlotPlanDecisionType.CONTINUE_DOWNSTREAM) {
+            return output(state, OUTCOME_FINALIZE, null, Map.of());
+        }
+
+        // ASK_MORE：继续追问
         return output(state, OUTCOME_CONTINUE, null, Map.of());
     }
 
 
     protected boolean shouldStopCollectionAfterCoreComplete(ConsultationState state) {
-        // TODO buildSlotPlanStopInput(state);
-        String input = null;
+        String input = buildSlotPlanStopInput(state);
         SlotStopOutput output = callStructuredAgent(
                 slotPlanStopAgent,
                 input,
@@ -222,8 +227,7 @@ public class SlotPlanNode extends AbstractSlotWorkflowNode {
         boolean rawPhase = SLOT_PHASE_RAW.equals(normalizeSlotPhase(context.getSlotPhase()));
         if (rawPhase) {
             // 如果是raw阶段，则计算下一个阶段
-            // TODO computePendingTargetsByPhase(state, SLOT_PHASE_VITALS);
-            List<String> pendingTargets = null;
+            List<String> pendingTargets = computePendingTargetsByPhase(state, SLOT_PHASE_VITALS);
             if (!pendingTargets.isEmpty()) {
                 // 如果生命体征数据还未收集完全，则下一个阶段就是SLOT_PHASE_VITALS
                 context.setSlotPhase(SLOT_PHASE_VITALS);
@@ -235,18 +239,17 @@ public class SlotPlanNode extends AbstractSlotWorkflowNode {
                         "initial_" + SLOT_PHASE_VITALS.toLowerCase() + "_targets");
             }
             // 否则，假设下一个阶段就是SLOT_PHASE_CORE
-            // TODO context.setSlotPhase(SLOT_PHASE_CORE);
+            context.setSlotPhase(SLOT_PHASE_CORE);
         }
 
         boolean vitalsRound = isVitalsCollectionAnswer(context);
         if (vitalsRound) {
             // 如果当前阶段是SLOT_PHASE_VITALS, 则下一个阶段是SLOT_PHASE_CORE
-            // TODO context.setSlotPhase(SLOT_PHASE_CORE);
+            context.setSlotPhase(SLOT_PHASE_CORE);
         }
 
         // 计算CORE阶段的case slot是否已经收集完毕
-        // computePendingTargetsByPhase(state, SLOT_PHASE_CORE);
-        List<String> corePendingTargets = null;
+        List<String> corePendingTargets = computePendingTargetsByPhase(state, SLOT_PHASE_CORE);
         if (context.getSlotRoundCount() >= SLOT_MAX_QUESTION_ROUNDS) {
             if (!corePendingTargets.isEmpty()) {
                 // 达到最大询问轮次，但是CORE阶段的slot还未收集完成
@@ -262,8 +265,7 @@ public class SlotPlanNode extends AbstractSlotWorkflowNode {
         }
 
         // 继续计算下一个阶段所要收集的症状slot
-        // TODO buildNextQuestionTargets(state, context.getSlotPhase(), missingSlots);
-        SlotPlanTargets nextTargets = null;
+        SlotPlanTargets nextTargets = buildNextQuestionTargets(state, context.getSlotPhase(), missingSlots);
         List<String> questionTargets = nextTargets.questionTargets();
         if (questionTargets.isEmpty()) {
             clearCurrentQuestionTargets(state);
@@ -274,8 +276,7 @@ public class SlotPlanNode extends AbstractSlotWorkflowNode {
         // 既没有达到重复收集上限，有没有达到最大收集轮次
         if (corePendingTargets.isEmpty()) {
             // CORE阶段的症状已经收集完毕，询问模型是否可以停止收集
-            // TODO shouldStopCollectionAfterCoreComplete(state);
-            Boolean canStop = null;
+            boolean canStop = shouldStopCollectionAfterCoreComplete(state);
 
             if (canStop) {
                 clearCurrentQuestionTargets(state); // 清理本轮要收集的case slot

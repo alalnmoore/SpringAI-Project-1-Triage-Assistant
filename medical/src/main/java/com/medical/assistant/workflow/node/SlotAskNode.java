@@ -72,8 +72,7 @@ public class SlotAskNode extends AbstractSlotWorkflowNode {
     public Map<String, Object> apply(OverAllState overallState) {
         ConsultationState state = readSessionState(overallState);
         // 让模型基于SlotPlan节点计算出的，本轮要收集的目标症状Slot生成合适的追问问题
-        // TODO askSlotQuestion(state);
-        SlotAskOutput askOutcome = null;
+        SlotAskOutput askOutcome = askSlotQuestion(state);
         // 得到模型生成的问题
         String followupQuestion = askOutcome.getFollowupQuestion();
         // 触发中断
@@ -85,8 +84,7 @@ public class SlotAskNode extends AbstractSlotWorkflowNode {
     }
 
     public SlotAskOutput askSlotQuestion(ConsultationState state) {
-        // TODO buildSlotAskInput(state);
-        String input = null;
+        String input = buildSlotAskInput(state);
         return callStructuredAgent(
                 slotAskAgent,
                 input,

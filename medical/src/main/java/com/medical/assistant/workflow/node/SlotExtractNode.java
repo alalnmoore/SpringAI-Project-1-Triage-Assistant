@@ -121,33 +121,27 @@ public class SlotExtractNode extends AbstractSlotWorkflowNode {
         }
 
         // 获取本轮需要收集的症状slot列表
-        // TODO state.currentCaseContext().getSlotCurrentQuestionTargets();
-        List<String> activeQuestionTargets = null;
-        // TODO 获取之前追问用户的问题 read(overallState, KEY_WAIT_PROMPT, String.class, null);
-        String lastQuestion = null;
+        List<String> activeQuestionTargets = state.currentCaseContext().getSlotCurrentQuestionTargets();
+        // 获取之前追问用户的问题
+        String lastQuestion = read(overallState, KEY_WAIT_PROMPT, String.class, null);
         // 从用户的输入中抽取本轮的症状Slot
-        // TODO extractSlotState(state, readUserMessage(overallState), lastQuestion);
-        SlotExtractOutput extractOutcome = null;
+        SlotExtractOutput extractOutcome = extractSlotState(state, readUserMessage(overallState), lastQuestion);
         // 将模型抽取的症状slot写入CaseContext对象，并且更新到数据库
-        // TODO mergeSlotFields(state, extractOutcome.getSlotUpdates());
+        mergeSlotFields(state, extractOutcome.getSlotUpdates());
 
-        /*
-             TODO 计算本轮未收集到的症状slot集合
-             computeMissingQuestionTargetsForTurn(
+        // 计算本轮未收集到的症状slot集合
+        List<String> missingSlots = computeMissingQuestionTargetsForTurn(
                 activeQuestionTargets,
                 extractOutcome.getSlotUpdates(),
                 state.currentCaseContext().getSlotPhase());
-         */
-
-        List<String> missingSlots = null;
 
         // 注意，这里将missingSlots集合放入到OverAllState对象中，传递给下一个SlotPlan节点
-        return output(state, OUTCOME_CONTINUE, null, Map.of("missingSlots", missingSlots));
+        return output(state, OUTCOME_CONTINUE, null, Map.of("missingSlots", missingSlots == null ? List.of() : missingSlots));
     }
 
     public SlotExtractOutput extractSlotState(ConsultationState state, String userMessage, String lastQuestion) {
-        // TODO 构造症状抽取的动态输入 buildSlotInput(state, userMessage, lastQuestion);
-        String input = null;
+        // 构造症状抽取的动态输入
+        String input = buildSlotInput(state, userMessage, lastQuestion);
         // 调用reactAgent访问模型，实现症状slot的抽取
         return callStructuredAgent(
                 slotExtractAgent,
@@ -174,19 +168,16 @@ public class SlotExtractNode extends AbstractSlotWorkflowNode {
     // 从模型返回的响应中取出有效的症状Slot值并保存
     private void mergeSlotFields(ConsultationState state, JsonNode root) {
         ConsultationState.CaseContext context = state.currentCaseContext();
-        // 将JonNode转化为Map，map的key为字段名称，value为封装了节点值的JsonNode
-        // TODO collectPresentFields(root);
-        Map<String, JsonNode> presentFields = null;
+        // 将JsonNode转化为Map，map的key为字段名称，value为封装了节点值的JsonNode
+        Map<String, JsonNode> presentFields = collectPresentFields(root);
         // 创建用于更新case表的实体类对象
         ConsultationCaseDO caseDO = newCaseDO(state);
         // 获取本轮要收集的症状slot名称的集合
-        // TODO context.getSlotCurrentQuestionTargets();
-        List<String> activeQuestionTargets = null;
+        List<String> activeQuestionTargets = context.getSlotCurrentQuestionTargets();
         // 更新年龄和性别
-        // TODO mergeSubjectProfileFields(state, presentFields);
+        mergeSubjectProfileFields(state, presentFields);
         // 从模型返回的响应中，针对抽取到的每个症状slot值，将其分别写入到CaseContext对象，以及caseDO对象中
-        // TODO mergeCaseSlotFields(context, presentFields, caseDO, activeQuestionTargets);
-        Boolean casePatchChanged = null;
+        boolean casePatchChanged = mergeCaseSlotFields(context, presentFields, caseDO, activeQuestionTargets);
         // 如果收集到了case slot则需要更新数据库
         if (casePatchChanged) {
             consultationCaseStore.updateSlotExtractedFields(caseDO);
@@ -228,18 +219,17 @@ public class SlotExtractNode extends AbstractSlotWorkflowNode {
         boolean changed = false;
         for (CaseSlotSpec spec : CASE_SLOT_SPECS) {
             // 遍历所有的症状slot，根据症状slot名称获取对应的JsonNode
-            // TODO presentFields.get(spec.slotName());
-            JsonNode node = null;
+            JsonNode node = presentFields.get(spec.slotName());
             if (node == null) {
                 // 如果为null，说明本轮未收集或者未收集到该症状Slot的值
                 continue;
             }
             // 根据收集到的症状slot值的不同类型分别处理: 字符串类型和数组类型
             changed |= switch (spec.kind()) {
-                // 将字符串类型的有效值写入CaseContex和CaseDO对象
-                case TEXT -> false; // TODO applyTextSlot(spec, context, casePatch, node);
-                // 将list类型的有效值写入CaseContex和CaseDO对象
-                case LIST -> false; // TODO applyListSlot(spec, context, casePatch, node, activeQuestionTargets);
+                // 将字符串类型的有效值写入CaseContext和CaseDO对象
+                case TEXT -> applyTextSlot(spec, context, casePatch, node);
+                // 将list类型的有效值写入CaseContext和CaseDO对象
+                case LIST -> applyListSlot(spec, context, casePatch, node, activeQuestionTargets);
             };
         }
         return changed;
@@ -262,9 +252,10 @@ public class SlotExtractNode extends AbstractSlotWorkflowNode {
         }
         // 如果收集到的有效值(包括"", 因为有些症状slot用户可能会说不知道，不清楚，此时其值应为默认空值)
         String value = textValue(node);
-        // 利用反射将值写入CaseContext对象中 TODO writeField(spec.contextField(), context, value);
-
-        // 利用反射将值写入CaseDO对象中 TODO writeField(spec.patchField(), casePatch, value);
+        // 利用反射将值写入CaseContext对象中
+        writeField(spec.contextField(), context, value);
+        // 利用反射将值写入CaseDO对象中
+        writeField(spec.patchField(), casePatch, value);
         return true;
     }
 
