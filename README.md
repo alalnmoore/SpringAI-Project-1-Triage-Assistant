@@ -71,6 +71,19 @@ S:::::::::::::::SS p::::::::::::::pp   r:::::r           i::::::i n::::n    n:::
 - **会话记忆管理**：支持上下文压缩与历史摘要，保障长对话质量
 - **用户认证鉴权**：基于 JWT 的无状态认证，支持登录与身份校验
 
+## 💬 普通聊天
+
+> 🍃 不是每一次对话都要分诊。
+> 闲聊问候、查询历史分诊记录、追问已有结论，都由**聊天 Agent** 自然承接，并依靠会话记忆与上下文压缩保障长对话连贯。
+
+<p align="center">
+  <img src="文档/普通聊天.png" width="88%" alt="普通聊天演示" />
+</p>
+
+<p align="center">
+  <sub>✨ 普通聊天演示：自由对话、边界清晰，不触发分诊流程 ✨</sub>
+</p>
+
 ## 技术栈
 
 ### 后端框架
@@ -151,6 +164,35 @@ Consultation_Assistant/
 - **RetrieveEvidenceNode**：从病例库向量检索相似证据
 - **EmergencyAssessNode**：紧急程度评估
 - **ComposeAnswerNode**：最终病历与建议生成
+
+### 🩺 分诊聊天实录
+
+> 🏥 下面三张截图展示一次完整分诊的交互过程：
+> 意图路由命中 → 工作流启动 → 节点多轮追问 → 中断等待用户补充 → 自动恢复执行。
+
+<p align="center">
+  <img src="文档/分诊聊天1.png" width="88%" alt="分诊聊天演示 1" />
+</p>
+
+<p align="center">
+  <sub>① 🚪 分诊启动 —— <code>subject_resolve</code> 节点确认就诊人</sub>
+</p>
+
+<p align="center">
+  <img src="文档/分诊聊天2.png" width="88%" alt="分诊聊天演示 2" />
+</p>
+
+<p align="center">
+  <sub>② 📋 追问补全 —— <code>slot_extract / slot_plan / slot_ask</code> 节点采集生命体征与伴随症状</sub>
+</p>
+
+<p align="center">
+  <img src="文档/分诊聊天3.png" width="88%" alt="分诊聊天演示 3" />
+</p>
+
+<p align="center">
+  <sub>③ ⏳ 中断等待 —— 工作流在等待节点暂停，用户回复后自动恢复执行</sub>
+</p>
 
 ## 快速开始
 
